@@ -140,7 +140,7 @@ jobs:
           mkdir ffmpeg-tmp
           if [ "${{ matrix.target }}" = win ]; then
             curl -fL --retry 3 -o ffmpeg.zip "$BASE/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip"
-            unzip -q ffmpeg.zip -d ffmpeg-tmp
+            "$SYSTEMROOT/System32/tar.exe" -xf ffmpeg.zip -C ffmpeg-tmp
             cp ffmpeg-tmp/*/bin/{ffmpeg.exe,ffprobe.exe,*.dll} bin/
           else
             curl -fL --retry 3 -o ffmpeg.tar.xz "$BASE/ffmpeg-n9.1-latest-linux64-lgpl-9.1.tar.xz"
