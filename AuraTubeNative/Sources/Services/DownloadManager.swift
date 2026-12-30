@@ -88,14 +88,25 @@ public final class DownloadManager: ObservableObject {
         return downloads.first
     }
     
-    private var ffmpegDir: String? {
+    /// Folder of a working ffmpeg. A broken install (e.g. missing Homebrew libraries) counts as none:
+    /// yt-dlp would otherwise skip merging and leave a silent video.
+    nonisolated private static func findFFmpegDir() -> String? {
         let candidates = [
             "/opt/homebrew/bin/ffmpeg",
             "/usr/local/bin/ffmpeg",
             "/usr/bin/ffmpeg"
         ]
-        for path in candidates where FileManager.default.fileExists(atPath: path) {
-            return URL(fileURLWithPath: path).deletingLastPathComponent().path
+        for path in candidates where FileManager.default.isExecutableFile(atPath: path) {
+            let probe = Process()
+            probe.executableURL = URL(fileURLWithPath: path)
+            probe.arguments = ["-version"]
+            probe.standardOutput = FileHandle.nullDevice
+            probe.standardError = FileHandle.nullDevice
+            guard (try? probe.run()) != nil else { continue }
+            probe.waitUntilExit()
+            if probe.terminationStatus == 0 {
+                return URL(fileURLWithPath: path).deletingLastPathComponent().path
+            }
         }
         return nil
     }
@@ -145,7 +156,8 @@ public final class DownloadManager: ObservableObject {
             do {
                 let ytdlp = try await YTDLPBinary.shared.resolve()
                 let jsArgs = await YTDLPBinary.shared.jsRuntimeArgs()
-                self?.runDownload(itemId: itemId, video: video, quality: quality, isAudioOnly: isAudioOnly, ytdlp: ytdlp, jsArgs: jsArgs)
+                let ffmpegDir = await Task.detached { Self.findFFmpegDir() }.value
+                self?.runDownload(itemId: itemId, video: video, quality: quality, isAudioOnly: isAudioOnly, ytdlp: ytdlp, jsArgs: jsArgs, ffmpegDir: ffmpegDir)
             } catch {
                 guard let self, let idx = self.downloads.firstIndex(where: { $0.id == itemId }) else { return }
                 self.downloads[idx].statusText = "Không cài được yt-dlp"
@@ -156,8 +168,14 @@ public final class DownloadManager: ObservableObject {
         return itemId
     }
 
-    private func runDownload(itemId: String, video: Video, quality: String, isAudioOnly: Bool, ytdlp: String, jsArgs: [String]) {
-        let outTemplate = downloadDir.appendingPathComponent("%(title)s.%(ext)s").path
+    private func runDownload(itemId: String, video: Video, quality: String, isAudioOnly: Bool, ytdlp: String, jsArgs: [String], ffmpegDir: String?) {
+        let outputDir = downloadDir
+        // Without ffmpeg, video and audio are downloaded separately here and joined by StreamMerger.
+        let mergeDir: URL? = (ffmpegDir == nil && !isAudioOnly)
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("AuraTube-\(itemId)")
+            : nil
+        let outTemplate = mergeDir?.appendingPathComponent("%(title)s.f%(format_id)s.%(ext)s").path
+            ?? outputDir.appendingPathComponent("%(title)s.%(ext)s").path
         
         var args = [
             "-o", outTemplate,
@@ -166,19 +184,18 @@ public final class DownloadManager: ObservableObject {
             "--progress"
         ]
         
-        if let ffDir = self.ffmpegDir {
+        if let ffDir = ffmpegDir {
             args += ["--ffmpeg-location", ffDir]
         }
         
         args += jsArgs
 
-        let hasFFmpeg = self.ffmpegDir != nil
+        let hasFFmpeg = ffmpegDir != nil
         if isAudioOnly && !hasFFmpeg {
             // No ffmpeg to convert to MP3: save the original M4A audio instead of failing.
             args += ["-f", "bestaudio[ext=m4a]/bestaudio/b"]
         } else if !hasFFmpeg {
-            // No ffmpeg to merge separate streams: take the best single-file MP4.
-            args += ["-f", "best[ext=mp4][height<=\(quality)]/best[ext=mp4]/b/bv*"]
+            args += ["-f", StreamMerger.formatSelector(quality: quality)]
         } else if isAudioOnly {
             args += [
                 "-x",
@@ -239,8 +256,16 @@ public final class DownloadManager: ObservableObject {
                 
                 Task { @MainActor in
                     self?.runningProcesses.removeValue(forKey: itemId)
-                    if let idx = self?.downloads.firstIndex(where: { $0.id == itemId }) {
+                    if let mergeDir {
+                        defer { try? FileManager.default.removeItem(at: mergeDir) }
                         if process.terminationStatus == 0 {
+                            await self?.mergeStreams(itemId: itemId, workDir: mergeDir, outputDir: outputDir)
+                        }
+                    }
+                    if let idx = self?.downloads.firstIndex(where: { $0.id == itemId }) {
+                        if mergeDir != nil && self?.downloads[idx].isError == true {
+                            // Merge failed or was cancelled: the error is already shown.
+                        } else if process.terminationStatus == 0 {
                             self?.downloads[idx].progress = 1.0
                             self?.downloads[idx].statusText = "Hoàn tất ✓"
                             self?.downloads[idx].isComplete = true
@@ -276,6 +301,23 @@ public final class DownloadManager: ObservableObject {
         }
         
         return
+    }
+    
+    private func mergeStreams(itemId: String, workDir: URL, outputDir: URL) async {
+        guard let start = downloads.firstIndex(where: { $0.id == itemId }), !downloads[start].isError else { return }
+        downloads[start].statusText = "Đang kết hợp video & âm thanh..."
+        do {
+            let file = try await StreamMerger.merge(workDir: workDir, outputDir: outputDir)
+            if let idx = downloads.firstIndex(where: { $0.id == itemId }) {
+                downloads[idx].destinationPath = file.path
+            }
+        } catch {
+            if let idx = downloads.firstIndex(where: { $0.id == itemId }) {
+                downloads[idx].statusText = "Không ghép được âm thanh"
+                downloads[idx].isError = true
+                downloads[idx].errorMessage = error.localizedDescription
+            }
+        }
     }
     
     public func cancelDownload(id: String) {
