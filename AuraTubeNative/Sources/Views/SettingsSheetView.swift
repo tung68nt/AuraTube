@@ -173,37 +173,8 @@ public struct SettingsSheetView: View {
                     dismiss()
                 }) {
                     Text("Xong")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [
-                                            Color(red: 0.08, green: 0.50, blue: 0.98),
-                                            Color(red: 0.04, green: 0.42, blue: 0.92)
-                                        ],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(
-                                    LinearGradient(
-                                        colors: [Color.white.opacity(0.40), Color.clear],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ),
-                                    lineWidth: 0.75
-                                )
-                        )
-                        .shadow(color: Color.black.opacity(0.18), radius: 3, y: 1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(UpdateButtonStyle(isPrimary: true))
                 .keyboardShortcut(.defaultAction)
                 
                 // Cancel / Close Button (Secondary Plain)

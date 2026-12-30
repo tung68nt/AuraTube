@@ -1,23 +1,27 @@
 import SwiftUI
 import AppKit
 
-/// The one button style for everything about updates. Flat and monochrome: the primary action is
+/// The button style for updates and downloads. Flat and monochrome: the primary action is
 /// ink on light and paper on dark, the secondary one a faint neutral fill.
 struct UpdateButtonStyle: ButtonStyle {
     var isPrimary: Bool
+    var fillsWidth = false
+    var height: CGFloat = 28
     @Environment(\.colorScheme) private var colorScheme
     
     func makeBody(configuration: Configuration) -> some View {
         let isDark = colorScheme == .dark
         let ink = isDark ? Color.white : Color.black
         configuration.label
-            .font(.system(size: 12.5, weight: isPrimary ? .semibold : .medium))
+            .font(.system(size: height < 24 ? 11 : 12.5, weight: isPrimary ? .semibold : .medium))
             .foregroundColor(isPrimary ? (isDark ? Color(white: 0.08) : .white) : ThemeColor.textPrimary(for: colorScheme))
+            .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 14)
-            .frame(height: 28)
+            .padding(.horizontal, height < 24 ? 9 : 14)
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
+            .frame(height: height)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: min(8, height * 0.28), style: .continuous)
                     .fill(isPrimary ? (isDark ? Color(white: 0.96) : Color(white: 0.09)) : ink.opacity(0.07))
             )
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -49,9 +53,9 @@ public struct UpdateSheetView: View {
     private var sheetWidth: CGFloat {
         switch updateService.status {
         case .available:
-            return 540
+            return 480
         default:
-            return 460
+            return 420
         }
     }
     
@@ -88,38 +92,32 @@ public struct UpdateSheetView: View {
                 Image(nsImage: icon)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: 64, height: 64)
+                    .frame(width: 52, height: 52)
             }
             Spacer()
         }
-        .frame(width: 64)
-        .padding(.top, 4)
+        .frame(width: 52)
     }
     
     // MARK: - 1. Available View (Apple HIG Native Software Update)
     private func availableView(update: AppUpdateInfo) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
                 // Header Titles
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Có bản cập nhật mới cho AuraTube")
-                        .font(.system(size: 16, weight: .bold))
+                    Text("AuraTube v\(update.version)")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                     
-                    Text("AuraTube v\(update.version) hiện đã sẵn sàng tải về. Bạn đang sử dụng phiên bản v\(updateService.currentVersion).")
+                    Text("Bạn đang dùng v\(updateService.currentVersion)")
                         .font(.system(size: 12.5))
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                         .lineSpacing(2)
                 }
                 
-                // Release Notes Label
-                Text("Nội dung cập nhật:")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(ThemeColor.textPrimary(for: colorScheme).opacity(0.85))
-                
-                // Recessed Frosted Glass Plate for Release Notes
+                // Release notes, set directly on the sheet
                 ScrollView(.vertical, showsIndicators: true) {
                     VStack(alignment: .leading, spacing: 8) {
                         let lines = update.releaseNotes.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -139,23 +137,13 @@ public struct UpdateSheetView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 140)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.04) : Color.black.opacity(0.03))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.08), lineWidth: 0.75)
-                )
                 
                 // Bottom Row: Auto-check toggle & macOS Standard Action Buttons
                 HStack(alignment: .center) {
-                    Toggle("Tự động kiểm tra bản cập nhật", isOn: $updateService.autoCheckEnabled)
+                    Toggle("Tự động kiểm tra", isOn: $updateService.autoCheckEnabled)
                         .toggleStyle(.checkbox)
                         .font(.system(size: 11))
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
@@ -179,12 +167,12 @@ public struct UpdateSheetView: View {
     
     // MARK: - 2. Checking View
     private var checkingView: some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
                 Text("Đang kiểm tra bản cập nhật mới...")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 
                 Text("AuraTube đang kết nối tới máy chủ cập nhật để kiểm tra các cải tiến mới nhất.")
@@ -212,7 +200,7 @@ public struct UpdateSheetView: View {
     
     // MARK: - 3. Up To Date View
     private func upToDateView(version: String) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
@@ -220,18 +208,18 @@ public struct UpdateSheetView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                         .font(.system(size: 15))
-                    Text("AuraTube đã là phiên bản mới nhất")
-                        .font(.system(size: 16, weight: .bold))
+                    Text("AuraTube đã là bản mới nhất")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 }
                 
-                Text("Bạn đang trải nghiệm phiên bản v\(version) mượt mà nhất với đầy đủ tính năng tối ưu theo chuẩn Apple HIG.")
+                Text("Bạn đang dùng v\(version).")
                     .font(.system(size: 12.5))
                     .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                     .lineSpacing(2)
                 
                 HStack {
-                    Toggle("Tự động kiểm tra bản cập nhật", isOn: $updateService.autoCheckEnabled)
+                    Toggle("Tự động kiểm tra", isOn: $updateService.autoCheckEnabled)
                         .toggleStyle(.checkbox)
                         .font(.system(size: 11))
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
@@ -249,12 +237,12 @@ public struct UpdateSheetView: View {
     
     // MARK: - 4. Downloading View
     private func downloadingView(progress: Double, written: Int64, total: Int64) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
-                Text("Đang tải bản cập nhật AuraTube...")
-                    .font(.system(size: 16, weight: .bold))
+                Text("Đang tải bản cập nhật")
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 
                 VStack(alignment: .leading, spacing: 6) {
@@ -290,15 +278,15 @@ public struct UpdateSheetView: View {
     
     // MARK: - 5. Ready To Install View
     private func readyToInstallView(zipUrl: URL, update: AppUpdateInfo) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
-                Text("Bản cập nhật đã sẵn sàng cài đặt!")
-                    .font(.system(size: 16, weight: .bold))
+                Text("Sẵn sàng cài đặt")
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 
-                Text("AuraTube v\(update.version) đã được tải xuống và kiểm tra tính toàn vẹn. Hãy cài đặt và khởi động lại ứng dụng.")
+                Text("AuraTube v\(update.version) đã tải xong. Ứng dụng sẽ khởi động lại để hoàn tất.")
                     .font(.system(size: 12.5))
                     .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                     .lineSpacing(2)
@@ -309,7 +297,7 @@ public struct UpdateSheetView: View {
                     Button("Để sau") { dismiss() }
                         .buttonStyle(UpdateButtonStyle(isPrimary: false))
                     
-                    Button("Cài đặt & Khởi động lại") { updateService.installAndRelaunch(zipUrl: zipUrl) }
+                    Button("Cài và khởi động lại") { updateService.installAndRelaunch(zipUrl: zipUrl) }
                         .buttonStyle(UpdateButtonStyle(isPrimary: true))
                         .keyboardShortcut(.defaultAction)
                 }
@@ -320,12 +308,12 @@ public struct UpdateSheetView: View {
     
     // MARK: - 6. Installing View
     private var installingView: some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
                 Text("Đang cài đặt và khởi động lại...")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 
                 Text("AuraTube đang được cập nhật và sẽ tự khởi động lại trong giây lát.")
@@ -347,7 +335,7 @@ public struct UpdateSheetView: View {
     
     // MARK: - 7. Error View
     private func errorView(message: String) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
@@ -356,7 +344,7 @@ public struct UpdateSheetView: View {
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                         .font(.system(size: 15))
                     Text(updateService.lastInstallFailed ? "Cập nhật chưa hoàn tất" : "Không thể kiểm tra cập nhật")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 }
                 

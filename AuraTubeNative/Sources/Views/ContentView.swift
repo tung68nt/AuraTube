@@ -707,11 +707,11 @@ public struct ContentView: View {
                             ZStack {
                                 Image(systemName: downloadManager.hasActiveDownloads ? "arrow.down.circle.fill" : "arrow.down.circle")
                                     .font(.system(size: 12.5))
-                                    .foregroundColor(downloadManager.hasActiveDownloads ? Color(red: 0.2, green: 0.65, blue: 1.0) : ThemeColor.textPrimary(for: colorScheme).opacity(0.85))
+                                    .foregroundColor(ThemeColor.textPrimary(for: colorScheme).opacity(downloadManager.hasActiveDownloads ? 1 : 0.85))
                                 
                                 if downloadManager.activeDownloadCount > 0 {
                                     Circle()
-                                        .fill(Color(red: 0.2, green: 0.65, blue: 1.0))
+                                        .fill(ThemeColor.textPrimary(for: colorScheme))
                                         .frame(width: 6, height: 6)
                                         .offset(x: 6, y: -6)
                                 }
@@ -766,11 +766,7 @@ public struct ContentView: View {
             // Main Content Area (Banner + Content Switcher)
             VStack(spacing: 0) {
                 // Update Recommendation Banner
-                if !playerManager.isVideoFullscreen,
-                   updateService.isUpdateAvailable,
-                   updateService.showUpdateBanner,
-                   !updateService.hasDismissedBanner,
-                   let update = updateService.latestUpdate {
+                if let update = visibleBannerUpdate {
                     UpdateNotificationBanner(update: update)
                 }
                 
@@ -1150,23 +1146,20 @@ public struct ContentView: View {
     
     @ViewBuilder
     private var updatePillView: some View {
-        if updateService.isUpdateAvailable, let update = updateService.latestUpdate {
-            LiquidGlassButton(action: {
-                updateService.showUpdateSheet = true
-            }, cornerRadius: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.down")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.primary)
-                    Text("Cập nhật")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(.primary)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-            }
-            .help("Có bản mới v\(update.version)")
+        // The banner already offers the update, so the toolbar stays quiet until it is dismissed.
+        if visibleBannerUpdate == nil, updateService.isUpdateAvailable, let update = updateService.latestUpdate {
+            Button("Cập nhật") { updateService.showUpdateSheet = true }
+                .buttonStyle(UpdateButtonStyle(isPrimary: true, height: 26))
+                .help("Có bản mới v\(update.version)")
         }
+    }
+    
+    private var visibleBannerUpdate: AppUpdateInfo? {
+        guard !playerManager.isVideoFullscreen,
+              updateService.isUpdateAvailable,
+              updateService.showUpdateBanner,
+              !updateService.hasDismissedBanner else { return nil }
+        return updateService.latestUpdate
     }
     
     @ViewBuilder
@@ -1733,7 +1726,7 @@ struct DownloadRowCard: View {
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(.white)
                         .padding(4)
-                        .background(Color.blue.opacity(0.85))
+                        .background(Color.black.opacity(0.75))
                         .clipShape(Circle())
                         .offset(x: 32, y: 16)
                 }
@@ -1753,7 +1746,7 @@ struct DownloadRowCard: View {
                         .font(.system(size: 11, weight: .medium))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Color.white.opacity(0.08))
+                        .background(ThemeColor.textPrimary(for: colorScheme).opacity(0.08))
                         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                 }
@@ -1763,9 +1756,9 @@ struct DownloadRowCard: View {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(Color.white.opacity(0.08))
+                                .fill(ThemeColor.textPrimary(for: colorScheme).opacity(0.08))
                             RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(LinearGradient(colors: [Color(red: 0.1, green: 0.6, blue: 1.0), Color(red: 0.4, green: 0.85, blue: 1.0)], startPoint: .leading, endPoint: .trailing))
+                                .fill(ThemeColor.textPrimary(for: colorScheme))
                                 .frame(width: max(4, geo.size.width * CGFloat(min(1.0, max(0.0, item.progress)))))
                                 .animation(.linear(duration: 0.2), value: item.progress)
                         }
@@ -1777,11 +1770,11 @@ struct DownloadRowCard: View {
                 HStack(spacing: 8) {
                     if item.isComplete {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
+                            .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                             .font(.system(size: 12))
                         Text("Hoàn tất")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.green)
+                            .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                     } else if item.isError {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundColor(.red)
@@ -1792,7 +1785,7 @@ struct DownloadRowCard: View {
                             .lineLimit(1)
                     } else {
                         Image(systemName: "arrow.down.circle")
-                            .foregroundColor(Color(red: 0.2, green: 0.65, blue: 1.0))
+                            .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                             .font(.system(size: 12))
                         Text(item.statusText)
                             .font(.system(size: 12))
@@ -1816,31 +1809,16 @@ struct DownloadRowCard: View {
                     Button(action: {
                         downloadManager.openFileInFinder(for: item)
                     }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "folder")
-                            Text("Mở tệp")
-                        }
-                        .font(.system(size: 12, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
+                        Text("Mở tệp")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(UpdateButtonStyle(isPrimary: false))
                 } else if !item.isError {
                     Button(action: {
                         downloadManager.cancelDownload(id: item.id)
                     }) {
                         Text("Hủy")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(Color(red: 1.0, green: 0.45, blue: 0.45))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Color.red.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(UpdateButtonStyle(isPrimary: false))
                 }
                 
                 Button(action: {
@@ -1850,7 +1828,7 @@ struct DownloadRowCard: View {
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme).opacity(0.7))
                         .padding(6)
-                        .background(Color.white.opacity(0.04))
+                        .background(ThemeColor.textPrimary(for: colorScheme).opacity(0.04))
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -1888,7 +1866,7 @@ struct FloatingDownloadHUD: View {
                         .font(.system(size: 8.5, weight: .bold))
                         .foregroundColor(.white)
                         .padding(3)
-                        .background(Color.blue.opacity(0.85))
+                        .background(Color.black.opacity(0.75))
                         .clipShape(Circle())
                         .offset(x: 18, y: 10)
                 }
@@ -1905,24 +1883,19 @@ struct FloatingDownloadHUD: View {
                     Spacer(minLength: 4)
                     
                     Text("\(Int(item.progress * 100))%")
-                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                        .foregroundColor(item.isComplete ? .green : (item.isError ? .red : Color(red: 0.2, green: 0.65, blue: 1.0)))
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundColor(item.isError ? .red : ThemeColor.textPrimary(for: colorScheme))
                 }
                 
                 // Progress Bar
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                            .fill(Color.white.opacity(0.12))
+                            .fill(ThemeColor.textPrimary(for: colorScheme).opacity(0.12))
                         
                         RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                            .fill(
-                                item.isComplete ?
-                                    LinearGradient(colors: [Color.green, Color(red: 0.2, green: 0.85, blue: 0.4)], startPoint: .leading, endPoint: .trailing) :
-                                item.isError ?
-                                    LinearGradient(colors: [Color.red, Color.orange], startPoint: .leading, endPoint: .trailing) :
-                                    LinearGradient(colors: [Color(red: 0.1, green: 0.6, blue: 1.0), Color(red: 0.4, green: 0.85, blue: 1.0)], startPoint: .leading, endPoint: .trailing)
-                            )
+                            .fill(item.isError ? Color.red : ThemeColor.textPrimary(for: colorScheme))
                             .frame(width: max(4, geo.size.width * CGFloat(min(1.0, max(0.0, item.progress)))))
                             .animation(.linear(duration: 0.2), value: item.progress)
                     }
@@ -1943,21 +1916,9 @@ struct FloatingDownloadHUD: View {
                             Button(action: {
                                 downloadManager.openFile(for: item)
                             }) {
-                                HStack(spacing: 3) {
-                                    Image(systemName: "play.fill")
-                                        .font(.system(size: 8, weight: .bold))
-                                    Text("Phát")
-                                        .font(.system(size: 10.5, weight: .bold))
-                                }
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2.5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .fill(LinearGradient(colors: [Color.green, Color(red: 0.16, green: 0.70, blue: 0.32)], startPoint: .top, endPoint: .bottom))
-                                )
+                                Text("Phát")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(UpdateButtonStyle(isPrimary: true, height: 20))
                             
                             Button(action: {
                                 downloadManager.openFileInFinder(for: item)
@@ -1983,7 +1944,7 @@ struct FloatingDownloadHUD: View {
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(ThemeColor.textSecondary(for: colorScheme).opacity(0.8))
                     .padding(5)
-                    .background(Color.white.opacity(0.06))
+                    .background(ThemeColor.textPrimary(for: colorScheme).opacity(0.06))
                     .clipShape(Circle())
             }
             .buttonStyle(.plain)
@@ -2450,36 +2411,21 @@ struct UpdateNotificationBanner: View {
     
     var body: some View {
         HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                Circle()
-                    .strokeBorder(ThemeColor.buttonBorder(for: colorScheme, isHovered: false), lineWidth: 0.75)
-                Image(systemName: "arrow.triangle.2.circlepath")
+            HStack(spacing: 8) {
+                Text("Có bản mới")
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                    .font(.system(size: 15, weight: .semibold))
-            }
-            .frame(width: 36, height: 36)
-            
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text("AuraTube v\(update.version) đã sẵn sàng")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-
-                }
-                
-                Text("Cài bản mới để có các bản sửa lỗi và cải tiến gần nhất.")
-                    .font(.system(size: 11.5))
+                Text("v\(update.version)")
+                    .font(.system(size: 12.5))
+                    .monospacedDigit()
                     .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
-                    .lineLimit(1)
             }
             
             Spacer()
             
             HStack(spacing: 10) {
                 Button("Cập nhật") { updateService.showUpdateSheet = true }
-                    .buttonStyle(UpdateButtonStyle(isPrimary: true))
+                    .buttonStyle(UpdateButtonStyle(isPrimary: true, height: 26))
                 
                 LiquidGlassCircleButton(action: {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -2493,11 +2439,12 @@ struct UpdateNotificationBanner: View {
                 .help("Bỏ qua thông báo này")
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 11)
-        .liquidGlass(cornerRadius: 14, elevation: 6)
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 7)
+        .liquidGlass(cornerRadius: 12, elevation: 2)
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(ThemeColor.cardBorder(for: colorScheme), lineWidth: 0.75)
         )
         .frame(maxWidth: 780)
