@@ -1,6 +1,6 @@
 {
-  "version": "2.1.12",
-  "build": 113,
-  "title": "AuraTube v2.1.12 (Sửa lỗi cập nhật)",
-  "releaseNotes": "• Sửa lỗi một số máy báo cập nhật nhưng khởi động lại vẫn là bản cũ.\n• Trình cập nhật xin quyền quản trị khi cần, giữ lại bản cũ nếu cài lỗi và ghi nhật ký tại ~/Library/Logs/AuraTube/update.log.\n• Nếu cập nhật chưa thành công, ứng dụng báo rõ lý do và cho tải bản cài thủ công.\n• Lưu ý: máy đang ở bản cũ hãy tải DMG này và kéo AuraTube vào Applications một lần."
+  "version": "2.1.13",
+  "build": 114,
+  "title": "AuraTube v2.1.13 (Sửa lỗi video tải về không có tiếng)",
+  "releaseNotes": "• Sửa lỗi video tải về không có tiếng trên máy Mac chưa cài ffmpeg.\n• AuraTube tự ghép hình và tiếng, không cần cài thêm gì.\n• Nếu không lấy được âm thanh, ứng dụng báo lỗi thay vì lưu video câm.\n• Nếu đã có video câm từ bản cũ, hãy xoá tệp đó rồi tải lại."
 }

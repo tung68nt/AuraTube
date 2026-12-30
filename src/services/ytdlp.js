@@ -319,10 +319,11 @@ function downloadMedia(videoId, format = 'mp4', onProgress, onComplete, onError)
 
   if (!FFMPEG_DIR) {
     // No ffmpeg on this machine: cannot convert to MP3 or merge streams, so pick single-file formats.
+    // Never fall back to bv* here: it is video-only and would save a silent file.
     const h = parseInt(format, 10);
     const filter = format === 'mp3'
       ? 'bestaudio[ext=m4a]/bestaudio/b'
-      : (!isNaN(h) && h > 0 ? `best[ext=mp4][height<=${h}]/best[ext=mp4]/b/bv*` : 'best[ext=mp4]/b/bv*');
+      : (!isNaN(h) && h > 0 ? `best[ext=mp4][height<=${h}]/best[ext=mp4]/b` : 'best[ext=mp4]/b');
     args = [...COMMON_YTDLP_ARGS, '-f', filter, '-o', filenameTemplate, '--no-playlist', '--', url];
   } else if (format === 'mp3') {
     args = [
