@@ -96,6 +96,20 @@ public final class UpdateService: NSObject, ObservableObject, @preconcurrency UR
         scanForUpdates(isUserInitiated: isUserInitiated)
     }
     
+    private var periodicCheckTimer: Timer?
+    
+    /// Looks for a new version every few hours, so people who leave the app open still hear about it.
+    /// Stays quiet once an update has been found or while one is being installed.
+    public func startPeriodicChecks() {
+        guard periodicCheckTimer == nil else { return }
+        periodicCheckTimer = Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.autoCheckEnabled, !self.isScanning, !self.isUpdateAvailable, !self.lastInstallFailed else { return }
+                self.checkForUpdates(isUserInitiated: false)
+            }
+        }
+    }
+    
     // MARK: - Remote Version Fetcher
     
     private func fetchLatestVersionInfo() async -> AppUpdateInfo? {

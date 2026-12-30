@@ -46,7 +46,7 @@ public final class YTDLPBinary: @unchecked Sendable {
         return try await install()
     }
 
-    /// Called at launch: installs if missing, refreshes the managed copy when it is old
+    /// Called at launch: installs if missing, fetches a newer copy when the current one is old
     /// (YouTube changes often break outdated yt-dlp).
     public func prepareInBackground() {
         Task.detached(priority: .utility) {
@@ -55,7 +55,11 @@ public final class YTDLPBinary: @unchecked Sendable {
                 _ = try? await self.install()
                 return
             }
-            let path = self.managedPath
+            // Without a managed copy yet, go by the age of the one shipped inside the app: it is
+            // read-only, so an up-to-date managed copy (preferred by `candidates`) replaces it.
+            let fm = FileManager.default
+            let bundled = Bundle.main.resourcePath.map { "\($0)/bin/yt-dlp" } ?? ""
+            let path = fm.fileExists(atPath: self.managedPath) ? self.managedPath : bundled
             if let attrs = try? FileManager.default.attributesOfItem(atPath: path),
                let modified = attrs[.modificationDate] as? Date,
                Date().timeIntervalSince(modified) > Self.updateInterval {
