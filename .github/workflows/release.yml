@@ -12,12 +12,17 @@ on:
       tag:
         description: "Tag to release (e.g. v2.1.9)"
         required: true
+      desktop_only:
+        description: "Only build Windows/Ubuntu from the selected branch; uploads to the tag's release when run on main"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: ${{ !inputs.desktop_only }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +100,7 @@ jobs:
   desktop:
     # Electron build for Windows and Ubuntu, uploaded to the same GitHub release.
     needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || inputs.desktop_only) }}
     strategy:
       fail-fast: false
       matrix:
@@ -112,7 +118,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ inputs.desktop_only && github.ref || github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -127,6 +133,24 @@ jobs:
           chmod +x "$OUT"
           "$OUT" --version
 
+      - name: Bundle ffmpeg for ${{ matrix.target }}
+        # Needed to join YouTube's separate video and audio files. LGPL build, licence included.
+        run: |
+          BASE=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
+          mkdir ffmpeg-tmp
+          if [ "${{ matrix.target }}" = win ]; then
+            curl -fL --retry 3 -o ffmpeg.zip "$BASE/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip"
+            "$SYSTEMROOT/System32/tar.exe" -xf ffmpeg.zip -C ffmpeg-tmp
+            cp ffmpeg-tmp/*/bin/{ffmpeg.exe,ffprobe.exe,*.dll} bin/
+          else
+            curl -fL --retry 3 -o ffmpeg.tar.xz "$BASE/ffmpeg-n9.1-latest-linux64-lgpl-9.1.tar.xz"
+            tar -xJf ffmpeg.tar.xz -C ffmpeg-tmp
+            cp ffmpeg-tmp/*/bin/{ffmpeg,ffprobe} bin/
+          fi
+          cp ffmpeg-tmp/*/LICENSE.txt bin/FFMPEG-LICENSE.txt
+          rm -rf ffmpeg-tmp ffmpeg.zip ffmpeg.tar.xz
+          bin/ffmpeg -version | head -n1
+
       - name: Build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -135,9 +159,13 @@ jobs:
           npm ci
           npm version "${TAG#v}" --no-git-tag-version --allow-same-version
           npm run dist:${{ matrix.target }}
-          ls dist
+          ls -l dist
+
+      - name: Check that downloads have sound
+        run: node scripts/test-desktop-download.js dist/${{ matrix.target }}-unpacked/resources
 
       - name: Upload to release
+        if: ${{ !inputs.desktop_only || github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -1,6 +1,6 @@
 {
-  "version": "2.1.13",
-  "build": 114,
-  "title": "AuraTube v2.1.13 (Sửa lỗi video tải về không có tiếng)",
-  "releaseNotes": "• Sửa lỗi video tải về không có tiếng trên máy Mac chưa cài ffmpeg.\n• AuraTube tự ghép hình và tiếng, không cần cài thêm gì.\n• Nếu không lấy được âm thanh, ứng dụng báo lỗi thay vì lưu video câm.\n• Nếu đã có video câm từ bản cũ, hãy xoá tệp đó rồi tải lại."
+  "version": "2.1.14",
+  "build": 115,
+  "title": "AuraTube v2.1.14 (Giao diện cập nhật và tải video mới)",
+  "releaseNotes": "• Giao diện cập nhật và tải video gọn hơn, nút phẳng đen trắng.\n• Tự kiểm tra bản mới trong lúc ứng dụng đang mở.\n• Tự làm mới công cụ tải video khi bản đi kèm đã cũ.\n• Windows và Ubuntu: kèm sẵn ffmpeg để video tải về có tiếng."
 }

@@ -173,37 +173,8 @@ public struct SettingsSheetView: View {
                     dismiss()
                 }) {
                     Text("Xong")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [
-                                            Color(red: 0.08, green: 0.50, blue: 0.98),
-                                            Color(red: 0.04, green: 0.42, blue: 0.92)
-                                        ],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(
-                                    LinearGradient(
-                                        colors: [Color.white.opacity(0.40), Color.clear],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ),
-                                    lineWidth: 0.75
-                                )
-                        )
-                        .shadow(color: Color.black.opacity(0.18), radius: 3, y: 1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(UpdateButtonStyle(isPrimary: true))
                 .keyboardShortcut(.defaultAction)
                 
                 // Cancel / Close Button (Secondary Plain)
@@ -586,11 +557,11 @@ public struct SettingsSheetView: View {
                             case .checking:
                                 Text("Đang kiểm tra bản cập nhật mới trên GitHub...")
                                     .font(.system(size: 11))
-                                    .foregroundColor(Color(red: 0.08, green: 0.50, blue: 0.98))
+                                    .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                             case .available(let update):
-                                Text("Có bản mới v\(update.version)! Sẵn sàng nâng cấp.")
+                                Text("Có bản mới v\(update.version).")
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.green)
+                                    .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                             case .upToDate:
                                 Text("Bạn đang sử dụng phiên bản mới nhất.")
                                     .font(.system(size: 11))
@@ -600,7 +571,7 @@ public struct SettingsSheetView: View {
                                     .font(.system(size: 11))
                                     .foregroundColor(.orange)
                             default:
-                                Text("Tự động kiểm tra bản cập nhật khi khởi chạy ứng dụng.")
+                                Text("Tự động kiểm tra bản cập nhật khi ứng dụng đang mở.")
                                     .font(.system(size: 11))
                                     .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                             }
@@ -609,20 +580,8 @@ public struct SettingsSheetView: View {
                         Spacer()
                         
                         if updateService.isUpdateAvailable {
-                            Button(action: {
-                                updateService.showUpdateSheet = true
-                            }) {
-                                Text("Cập nhật ngay")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 5)
-                                    .background(
-                                        Capsule()
-                                            .fill(Color.green)
-                                    )
-                            }
-                            .buttonStyle(.plain)
+                            Button("Cập nhật") { updateService.showUpdateSheet = true }
+                                .buttonStyle(UpdateButtonStyle(isPrimary: true))
                         } else {
                             Button(action: {
                                 updateService.scanForUpdates(isUserInitiated: true)

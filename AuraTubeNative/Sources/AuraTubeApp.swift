@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // If the last in-app update did not take effect, explain why instead of offering it again
         let lastUpdateFailed = UpdateService.shared.verifyPendingUpdate()
         
+        UpdateService.shared.startPeriodicChecks()
         if UpdateService.shared.autoCheckEnabled && !lastUpdateFailed {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                 Task { @MainActor in

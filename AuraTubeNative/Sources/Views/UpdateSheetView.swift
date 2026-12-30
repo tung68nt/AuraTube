@@ -1,6 +1,34 @@
 import SwiftUI
 import AppKit
 
+/// The button style for updates and downloads. Flat and monochrome: the primary action is
+/// ink on light and paper on dark, the secondary one a faint neutral fill.
+struct UpdateButtonStyle: ButtonStyle {
+    var isPrimary: Bool
+    var fillsWidth = false
+    var height: CGFloat = 28
+    @Environment(\.colorScheme) private var colorScheme
+    
+    func makeBody(configuration: Configuration) -> some View {
+        let isDark = colorScheme == .dark
+        let ink = isDark ? Color.white : Color.black
+        configuration.label
+            .font(.system(size: height < 24 ? 11 : 12.5, weight: isPrimary ? .semibold : .medium))
+            .foregroundColor(isPrimary ? (isDark ? Color(white: 0.08) : .white) : ThemeColor.textPrimary(for: colorScheme))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, height < 24 ? 9 : 14)
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
+            .frame(height: height)
+            .background(
+                RoundedRectangle(cornerRadius: min(8, height * 0.28), style: .continuous)
+                    .fill(isPrimary ? (isDark ? Color(white: 0.96) : Color(white: 0.09)) : ink.opacity(0.07))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 public struct UpdateSheetView: View {
     @ObservedObject private var updateService = UpdateService.shared
     @Environment(\.colorScheme) private var colorScheme
@@ -25,9 +53,9 @@ public struct UpdateSheetView: View {
     private var sheetWidth: CGFloat {
         switch updateService.status {
         case .available:
-            return 540
+            return 480
         default:
-            return 460
+            return 420
         }
     }
     
@@ -64,44 +92,32 @@ public struct UpdateSheetView: View {
                 Image(nsImage: icon)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: 64, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Color.white.opacity(isDark ? 0.25 : 0.45), lineWidth: 0.75)
-                    )
-                    .shadow(color: Color.black.opacity(isDark ? 0.45 : 0.18), radius: 8, y: 4)
+                    .frame(width: 52, height: 52)
             }
             Spacer()
         }
-        .frame(width: 64)
-        .padding(.top, 4)
+        .frame(width: 52)
     }
     
     // MARK: - 1. Available View (Apple HIG Native Software Update)
     private func availableView(update: AppUpdateInfo) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
                 // Header Titles
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Có bản cập nhật mới cho AuraTube")
-                        .font(.system(size: 16, weight: .bold))
+                    Text("AuraTube v\(update.version)")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                     
-                    Text("AuraTube v\(update.version) hiện đã sẵn sàng tải về. Bạn đang sử dụng phiên bản v\(updateService.currentVersion).")
+                    Text("Bạn đang dùng v\(updateService.currentVersion)")
                         .font(.system(size: 12.5))
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                         .lineSpacing(2)
                 }
                 
-                // Release Notes Label
-                Text("Nội dung cập nhật:")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(ThemeColor.textPrimary(for: colorScheme).opacity(0.85))
-                
-                // Recessed Frosted Glass Plate for Release Notes
+                // Release notes, set directly on the sheet
                 ScrollView(.vertical, showsIndicators: true) {
                     VStack(alignment: .leading, spacing: 8) {
                         let lines = update.releaseNotes.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -121,23 +137,13 @@ public struct UpdateSheetView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 140)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.04) : Color.black.opacity(0.03))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.08), lineWidth: 0.75)
-                )
                 
                 // Bottom Row: Auto-check toggle & macOS Standard Action Buttons
                 HStack(alignment: .center) {
-                    Toggle("Tự động kiểm tra bản cập nhật", isOn: $updateService.autoCheckEnabled)
+                    Toggle("Tự động kiểm tra", isOn: $updateService.autoCheckEnabled)
                         .toggleStyle(.checkbox)
                         .font(.system(size: 11))
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
@@ -145,57 +151,14 @@ public struct UpdateSheetView: View {
                     Spacer()
                     
                     // Secondary Button: "Để sau"
-                    Button(action: { dismiss() }) {
-                        Text("Để sau")
-                            .font(.system(size: 12.5, weight: .regular))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.cancelAction)
+                    Button("Để sau") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
+                        .keyboardShortcut(.cancelAction)
                     
                     // Primary Button: "Cập nhật ngay"
-                    Button(action: { updateService.startDownload(update: update) }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                            Text("Cập nhật ngay")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .fixedSize()
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 14)
-                        .frame(height: 26)
-                        .background(
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color(red: 0.05, green: 0.48, blue: 0.98))
-                                
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(
-                                        LinearGradient(
-                                            colors: [Color.white.opacity(0.35), Color.clear],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        ),
-                                        lineWidth: 0.75
-                                    )
-                            }
-                        )
-                        .shadow(color: Color.black.opacity(0.15), radius: 2, y: 1)
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.defaultAction)
+                    Button("Cập nhật ngay") { updateService.startDownload(update: update) }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: true))
+                        .keyboardShortcut(.defaultAction)
                 }
                 .padding(.top, 4)
             }
@@ -204,12 +167,12 @@ public struct UpdateSheetView: View {
     
     // MARK: - 2. Checking View
     private var checkingView: some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
                 Text("Đang kiểm tra bản cập nhật mới...")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 
                 Text("AuraTube đang kết nối tới máy chủ cập nhật để kiểm tra các cải tiến mới nhất.")
@@ -228,23 +191,8 @@ public struct UpdateSheetView: View {
                 
                 HStack {
                     Spacer()
-                    Button(action: { dismiss() }) {
-                        Text("Hủy")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Hủy") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
                 }
             }
         }
@@ -252,50 +200,35 @@ public struct UpdateSheetView: View {
     
     // MARK: - 3. Up To Date View
     private func upToDateView(version: String) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(Color(red: 0.12, green: 0.65, blue: 0.25))
+                        .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                         .font(.system(size: 15))
-                    Text("AuraTube đã là phiên bản mới nhất")
-                        .font(.system(size: 16, weight: .bold))
+                    Text("AuraTube đã là bản mới nhất")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 }
                 
-                Text("Bạn đang trải nghiệm phiên bản v\(version) mượt mà nhất với đầy đủ tính năng tối ưu theo chuẩn Apple HIG.")
+                Text("Bạn đang dùng v\(version).")
                     .font(.system(size: 12.5))
                     .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                     .lineSpacing(2)
                 
                 HStack {
-                    Toggle("Tự động kiểm tra bản cập nhật", isOn: $updateService.autoCheckEnabled)
+                    Toggle("Tự động kiểm tra", isOn: $updateService.autoCheckEnabled)
                         .toggleStyle(.checkbox)
                         .font(.system(size: 11))
                         .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                     
                     Spacer()
                     
-                    Button(action: { dismiss() }) {
-                        Text("Đóng")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 16)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.16) : Color.black.opacity(0.14), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.defaultAction)
+                    Button("Đóng") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
+                        .keyboardShortcut(.defaultAction)
                 }
                 .padding(.top, 6)
             }
@@ -304,22 +237,24 @@ public struct UpdateSheetView: View {
     
     // MARK: - 4. Downloading View
     private func downloadingView(progress: Double, written: Int64, total: Int64) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
-                Text("Đang tải bản cập nhật AuraTube...")
-                    .font(.system(size: 16, weight: .bold))
+                Text("Đang tải bản cập nhật")
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 
                 VStack(alignment: .leading, spacing: 6) {
                     ProgressView(value: progress, total: 1.0)
                         .progressViewStyle(.linear)
+                        .tint(ThemeColor.textPrimary(for: colorScheme))
                     
                     HStack {
                         Text("\(Int(progress * 100))%")
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundColor(isDark ? .cyan : Color(red: 0.05, green: 0.45, blue: 0.90))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                         
                         Spacer()
                         
@@ -334,23 +269,8 @@ public struct UpdateSheetView: View {
                 
                 HStack {
                     Spacer()
-                    Button(action: { updateService.cancelDownload() }) {
-                        Text("Hủy tải")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Hủy tải") { updateService.cancelDownload() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
                 }
             }
         }
@@ -358,15 +278,15 @@ public struct UpdateSheetView: View {
     
     // MARK: - 5. Ready To Install View
     private func readyToInstallView(zipUrl: URL, update: AppUpdateInfo) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
-                Text("Bản cập nhật đã sẵn sàng cài đặt!")
-                    .font(.system(size: 16, weight: .bold))
+                Text("Sẵn sàng cài đặt")
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 
-                Text("AuraTube v\(update.version) đã được tải xuống và kiểm tra tính toàn vẹn. Hãy cài đặt và khởi động lại ứng dụng.")
+                Text("AuraTube v\(update.version) đã tải xong. Ứng dụng sẽ khởi động lại để hoàn tất.")
                     .font(.system(size: 12.5))
                     .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                     .lineSpacing(2)
@@ -374,48 +294,12 @@ public struct UpdateSheetView: View {
                 HStack(alignment: .center) {
                     Spacer()
                     
-                    Button(action: { dismiss() }) {
-                        Text("Để sau")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Để sau") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
                     
-                    Button(action: { updateService.installAndRelaunch(zipUrl: zipUrl) }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.system(size: 11, weight: .bold))
-                            Text("Cài đặt & Khởi động lại")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .fixedSize()
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 14)
-                        .frame(height: 26)
-                        .background(
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color(red: 0.10, green: 0.65, blue: 0.30))
-                                
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.75)
-                            }
-                        )
-                        .shadow(color: Color.black.opacity(0.15), radius: 2, y: 1)
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.defaultAction)
+                    Button("Cài và khởi động lại") { updateService.installAndRelaunch(zipUrl: zipUrl) }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: true))
+                        .keyboardShortcut(.defaultAction)
                 }
                 .padding(.top, 6)
             }
@@ -424,12 +308,12 @@ public struct UpdateSheetView: View {
     
     // MARK: - 6. Installing View
     private var installingView: some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
                 Text("Đang cài đặt và khởi động lại...")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 
                 Text("AuraTube đang được cập nhật và sẽ tự khởi động lại trong giây lát.")
@@ -451,16 +335,16 @@ public struct UpdateSheetView: View {
     
     // MARK: - 7. Error View
     private func errorView(message: String) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 16) {
             iconView
             
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(.orange)
+                        .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                         .font(.system(size: 15))
                     Text(updateService.lastInstallFailed ? "Cập nhật chưa hoàn tất" : "Không thể kiểm tra cập nhật")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                 }
                 
@@ -472,53 +356,16 @@ public struct UpdateSheetView: View {
                 HStack {
                     Spacer()
                     
-                    Button(action: { dismiss() }) {
-                        Text("Đóng")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Đóng") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
                     
                     if updateService.lastInstallFailed {
-                        Button(action: { updateService.openReleasesPage() }) {
-                            Text("Tải thủ công")
-                                .font(.system(size: 12.5))
-                                .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                                .fixedSize()
-                                .padding(.horizontal, 14)
-                                .frame(height: 26)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                                )
-                        }
-                        .buttonStyle(.plain)
+                        Button("Tải thủ công") { updateService.openReleasesPage() }
+                            .buttonStyle(UpdateButtonStyle(isPrimary: false))
                     }
                     
-                    Button(action: { updateService.checkForUpdates(isUserInitiated: true) }) {
-                        Text("Thử lại")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(.white)
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color.blue)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Thử lại") { updateService.checkForUpdates(isUserInitiated: true) }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: true))
                 }
                 .padding(.top, 6)
             }

@@ -9,6 +9,29 @@ final class DownloadSheetViewModel: ObservableObject {
     @Published var currentDownloadId: String? = nil
 }
 
+/// One option in a row of choices: the selected one is outlined in ink, so the solid fill stays
+/// reserved for the main action.
+struct ChoiceButtonStyle: ButtonStyle {
+    var isSelected: Bool
+    var height: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+    
+    func makeBody(configuration: Configuration) -> some View {
+        let ink = ThemeColor.textPrimary(for: colorScheme)
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        configuration.label
+            .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+            .foregroundColor(ink.opacity(isSelected ? 1 : 0.7))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background(shape.fill(ink.opacity(0.05)))
+            .overlay(shape.strokeBorder(ink.opacity(isSelected ? 0.9 : 0), lineWidth: 1.25))
+            .contentShape(shape)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 public struct DownloadSheetView: View {
     let video: Video
     @Environment(\.dismiss) private var dismiss
@@ -48,9 +71,6 @@ public struct DownloadSheetView: View {
     private var headerView: some View {
         HStack {
             HStack(spacing: 8) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(Color(red: 0.08, green: 0.50, blue: 0.98))
                 Text(vm.isStarted ? "Tiến trình tải về" : "Tải phương tiện")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
@@ -131,7 +151,6 @@ public struct DownloadSheetView: View {
                         title: "Video MP4",
                         subtitle: "H.264 & AAC",
                         icon: "video.fill",
-                        iconColor: Color(red: 1.0, green: 0.28, blue: 0.35),
                         isSelected: !vm.isAudioOnly
                     ) {
                         withAnimation(.easeInOut(duration: 0.15)) {
@@ -143,7 +162,6 @@ public struct DownloadSheetView: View {
                         title: "Âm thanh MP3",
                         subtitle: "320 kbps",
                         icon: "waveform",
-                        iconColor: Color(red: 0.08, green: 0.50, blue: 0.98),
                         isSelected: vm.isAudioOnly
                     ) {
                         withAnimation(.easeInOut(duration: 0.15)) {
@@ -166,10 +184,7 @@ public struct DownloadSheetView: View {
                     }
                     
                     HStack(spacing: 5) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 10))
-                            .foregroundColor(Color(red: 0.2, green: 0.78, blue: 0.45))
-                        Text("Chuẩn H.264 & AAC • Tương thích 100% QuickTime, iOS & macOS")
+                        Text("H.264 và AAC, mở được bằng QuickTime trên Mac và iPhone")
                             .font(.system(size: 11))
                             .foregroundColor(ThemeColor.textSecondary(for: colorScheme).opacity(0.85))
                     }
@@ -202,45 +217,12 @@ public struct DownloadSheetView: View {
     
     @ViewBuilder
     private func qualityButton(tier: String, label: String) -> some View {
-        let isSelected = vm.selectedTier == tier
-        Button(action: {
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.78)) {
+        Button(label) {
+            withAnimation(.easeInOut(duration: 0.15)) {
                 vm.selectedTier = tier
             }
-        }) {
-            Text(label)
-                .font(.system(size: 11.5, weight: isSelected ? .bold : .medium))
-                .frame(maxWidth: .infinity)
-                .frame(height: 30)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(
-                            isSelected ?
-                                (isDark ?
-                                    LinearGradient(colors: [Color.white, Color(white: 0.90)], startPoint: .top, endPoint: .bottom) :
-                                    LinearGradient(colors: [Color(white: 0.16), Color(white: 0.08)], startPoint: .top, endPoint: .bottom)) :
-                                (isDark ?
-                                    LinearGradient(colors: [Color.white.opacity(0.06), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom) :
-                                    LinearGradient(colors: [Color.black.opacity(0.05), Color.black.opacity(0.03)], startPoint: .top, endPoint: .bottom))
-                        )
-                )
-                .foregroundColor(
-                    isSelected ?
-                        (isDark ? Color.black : Color.white) :
-                        ThemeColor.textPrimary(for: colorScheme).opacity(0.85)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(
-                            isSelected ?
-                                (isDark ? Color.white.opacity(0.35) : Color.black.opacity(0.2)) :
-                                (isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)),
-                            lineWidth: 0.75
-                        )
-                )
-                .shadow(color: isSelected ? Color.black.opacity(isDark ? 0.20 : 0.12) : Color.clear, radius: 2, y: 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ChoiceButtonStyle(isSelected: vm.selectedTier == tier, height: 30))
     }
     
     @ViewBuilder
@@ -248,8 +230,8 @@ public struct DownloadSheetView: View {
         HStack(spacing: 7) {
             Image(systemName: "music.note")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(Color(red: 0.08, green: 0.50, blue: 0.98))
-            Text("MP3 320 kbps • Chuẩn cao nhất, tương thích Apple Music")
+                .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
+            Text("MP3 320 kbps, mở được bằng Apple Music")
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundColor(ThemeColor.textPrimary(for: colorScheme).opacity(0.9))
                 .lineLimit(1)
@@ -270,42 +252,10 @@ public struct DownloadSheetView: View {
     @ViewBuilder
     private var primaryDownloadButton: some View {
         Button(action: startDownload) {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                Text(vm.isAudioOnly ? "Tải Âm thanh MP3 320k" : "Tải Video MP4 (\(vm.selectedTier)p H.264)")
-                    .font(.system(size: 13.5, weight: .bold))
-            }
-            .foregroundColor(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.08, green: 0.50, blue: 0.98),
-                                Color(red: 0.04, green: 0.42, blue: 0.92)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.40), Color.clear],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.75
-                    )
-            )
-            .shadow(color: Color(red: 0.08, green: 0.50, blue: 0.98).opacity(0.35), radius: 6, y: 2)
+            Text(vm.isAudioOnly ? "Tải MP3 320 kbps" : "Tải MP4 \(vm.selectedTier)p")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(UpdateButtonStyle(isPrimary: true, fillsWidth: true, height: 36))
+        .keyboardShortcut(.defaultAction)
     }
     
     // MARK: - Live Download Progress View
@@ -323,11 +273,11 @@ public struct DownloadSheetView: View {
                 HStack(spacing: 7) {
                     if isComplete {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
+                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                             .font(.system(size: 15, weight: .bold))
-                        Text("Tải về hoàn tất ✓")
+                        Text("Đã tải xong")
                             .font(.system(size: 13.5, weight: .bold))
-                            .foregroundColor(.green)
+                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                     } else if isError {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundColor(Color(red: 1.0, green: 0.35, blue: 0.35))
@@ -337,7 +287,7 @@ public struct DownloadSheetView: View {
                             .foregroundColor(Color(red: 1.0, green: 0.35, blue: 0.35))
                     } else {
                         Image(systemName: "arrow.down.circle.fill")
-                            .foregroundColor(Color(red: 0.08, green: 0.50, blue: 0.98))
+                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                             .font(.system(size: 15, weight: .bold))
                         Text(item?.statusText.isEmpty == false ? item!.statusText : "Đang kết nối & tải...")
                             .font(.system(size: 13, weight: .medium))
@@ -349,8 +299,9 @@ public struct DownloadSheetView: View {
                 Spacer()
                 
                 Text("\(pctInt)%")
-                    .font(.system(size: 16, weight: .heavy, design: .monospaced))
-                    .foregroundColor(isComplete ? .green : (isError ? Color(red: 1.0, green: 0.35, blue: 0.35) : Color(red: 0.08, green: 0.50, blue: 0.98)))
+                    .font(.system(size: 14, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundColor(isError ? Color(red: 1.0, green: 0.35, blue: 0.35) : ThemeColor.textPrimary(for: colorScheme))
             }
             
             // Progress Bar
@@ -360,13 +311,7 @@ public struct DownloadSheetView: View {
                         .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
                     
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(
-                            isComplete ?
-                                LinearGradient(colors: [Color.green, Color(red: 0.2, green: 0.85, blue: 0.4)], startPoint: .leading, endPoint: .trailing) :
-                            isError ?
-                                LinearGradient(colors: [Color.red, Color.orange], startPoint: .leading, endPoint: .trailing) :
-                                LinearGradient(colors: [Color(red: 0.08, green: 0.50, blue: 0.98), Color(red: 0.35, green: 0.75, blue: 1.0)], startPoint: .leading, endPoint: .trailing)
-                        )
+                        .fill(isError ? Color(red: 1.0, green: 0.35, blue: 0.35) : ThemeColor.textPrimary(for: colorScheme))
                         .frame(width: max(8, geo.size.width * CGFloat(min(1.0, max(0.0, progress)))))
                         .animation(.linear(duration: 0.25), value: progress)
                 }
@@ -434,53 +379,20 @@ public struct DownloadSheetView: View {
                 downloadManager.openFile(for: item)
             }
         }) {
-            HStack(spacing: 6) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 11, weight: .bold))
-                Text("Phát ngay")
-                    .font(.system(size: 12.5, weight: .bold))
-            }
-            .foregroundColor(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(LinearGradient(colors: [Color.green, Color(red: 0.16, green: 0.70, blue: 0.32)], startPoint: .top, endPoint: .bottom))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.75)
-            )
-            .shadow(color: Color.green.opacity(0.3), radius: 4, y: 1.5)
+            Text("Phát ngay")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(UpdateButtonStyle(isPrimary: true, fillsWidth: true, height: 32))
         
         Button(action: {
             if let item = item {
                 downloadManager.openFileInFinder(for: item)
             }
         }) {
-            HStack(spacing: 5) {
-                Image(systemName: "folder")
-                    .font(.system(size: 11, weight: .semibold))
-                Text("Finder")
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-            .frame(width: 82)
-            .frame(height: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.75)
-            )
+            Text("Mở trong Finder")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(UpdateButtonStyle(isPrimary: false, fillsWidth: false, height: 32))
         
-        glassDismissButton(title: "Đóng", width: 68)
+        dismissButton(title: "Đóng")
     }
     
     @ViewBuilder
@@ -489,90 +401,36 @@ public struct DownloadSheetView: View {
             vm.isStarted = false
             vm.currentDownloadId = nil
         }) {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.clockwise")
-                Text("Thử tải lại")
-            }
-            .font(.system(size: 12.5, weight: .semibold))
-            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-            .frame(maxWidth: .infinity)
-            .frame(height: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.07))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12), lineWidth: 0.75)
-            )
+            Text("Thử lại")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(UpdateButtonStyle(isPrimary: true, fillsWidth: true, height: 32))
         
-        glassDismissButton(title: "Đóng", width: 80)
+        dismissButton(title: "Đóng")
     }
     
     @ViewBuilder
     private var inProgressActions: some View {
         Button(action: { dismiss() }) {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down.to.line.compact")
-                Text("Tải trong nền (Ẩn popup)")
-            }
-            .font(.system(size: 12.5, weight: .semibold))
-            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-            .frame(maxWidth: .infinity)
-            .frame(height: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(isDark ? Color.white.opacity(0.16) : Color.black.opacity(0.10), lineWidth: 0.75)
-            )
+            Text("Tải trong nền")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(UpdateButtonStyle(isPrimary: false, fillsWidth: true, height: 32))
         
         if let id = vm.currentDownloadId {
             Button(action: {
                 downloadManager.cancelDownload(id: id)
             }) {
                 Text("Hủy")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundColor(Color(red: 1.0, green: 0.35, blue: 0.35))
-                    .frame(width: 65)
-                    .frame(height: 34)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.red.opacity(isDark ? 0.15 : 0.08))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(Color.red.opacity(isDark ? 0.25 : 0.15), lineWidth: 0.75)
-                    )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(UpdateButtonStyle(isPrimary: false, fillsWidth: false, height: 32))
         }
     }
     
     @ViewBuilder
-    private func glassDismissButton(title: String, width: CGFloat) -> some View {
+    private func dismissButton(title: String) -> some View {
         Button(action: { dismiss() }) {
             Text(title)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundColor(ThemeColor.textPrimary(for: colorScheme).opacity(0.85))
-                .frame(width: width)
-                .frame(height: 34)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.75)
-                )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(UpdateButtonStyle(isPrimary: false, fillsWidth: false, height: 32))
     }
     
     // MARK: - Footer: Folder Link
@@ -602,69 +460,22 @@ public struct DownloadSheetView: View {
         title: String,
         subtitle: String,
         icon: String,
-        iconColor: Color,
         isSelected: Bool,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(isSelected ? iconColor : ThemeColor.textSecondary(for: colorScheme).opacity(0.7))
-                
+                    .font(.system(size: 12, weight: .semibold))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 12, weight: isSelected ? .bold : .medium))
                     Text(subtitle)
                         .font(.system(size: 9.5, weight: .medium))
-                        .foregroundColor(isSelected ? (isDark ? Color.white.opacity(0.8) : Color.black.opacity(0.7)) : ThemeColor.textSecondary(for: colorScheme).opacity(0.6))
+                        .opacity(0.7)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 36)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(
-                        isSelected ?
-                            (isDark ?
-                                LinearGradient(colors: [Color.white.opacity(0.18), Color.white.opacity(0.10)], startPoint: .top, endPoint: .bottom) :
-                                LinearGradient(colors: [Color.white.opacity(0.95), Color(white: 0.90)], startPoint: .top, endPoint: .bottom)) :
-                            (isDark ?
-                                LinearGradient(colors: [Color.white.opacity(0.04), Color.white.opacity(0.02)], startPoint: .top, endPoint: .bottom) :
-                                LinearGradient(colors: [Color.black.opacity(0.04), Color.black.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                    )
-            )
-            .foregroundColor(
-                isSelected ?
-                    (isDark ? Color.white : Color.black) :
-                    ThemeColor.textSecondary(for: colorScheme)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(
-                        isSelected ?
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(isDark ? 0.35 : 0.85),
-                                    Color.white.opacity(isDark ? 0.10 : 0.30)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ) :
-                            LinearGradient(
-                                colors: [
-                                    isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06),
-                                    Color.clear
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                        lineWidth: 0.75
-                    )
-            )
-            .shadow(color: isSelected ? Color.black.opacity(isDark ? 0.22 : 0.10) : Color.clear, radius: 4, y: 1.5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ChoiceButtonStyle(isSelected: isSelected, height: 38))
     }
     
     private func startDownload() {
