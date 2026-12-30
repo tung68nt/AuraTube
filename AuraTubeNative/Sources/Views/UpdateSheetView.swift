@@ -1,6 +1,30 @@
 import SwiftUI
 import AppKit
 
+/// The one button style for everything about updates. Flat and monochrome: the primary action is
+/// ink on light and paper on dark, the secondary one a faint neutral fill.
+struct UpdateButtonStyle: ButtonStyle {
+    var isPrimary: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    
+    func makeBody(configuration: Configuration) -> some View {
+        let isDark = colorScheme == .dark
+        let ink = isDark ? Color.white : Color.black
+        configuration.label
+            .font(.system(size: 12.5, weight: isPrimary ? .semibold : .medium))
+            .foregroundColor(isPrimary ? (isDark ? Color(white: 0.08) : .white) : ThemeColor.textPrimary(for: colorScheme))
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .frame(height: 28)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isPrimary ? (isDark ? Color(white: 0.96) : Color(white: 0.09)) : ink.opacity(0.07))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 public struct UpdateSheetView: View {
     @ObservedObject private var updateService = UpdateService.shared
     @Environment(\.colorScheme) private var colorScheme
@@ -65,12 +89,6 @@ public struct UpdateSheetView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 64, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Color.white.opacity(isDark ? 0.25 : 0.45), lineWidth: 0.75)
-                    )
-                    .shadow(color: Color.black.opacity(isDark ? 0.45 : 0.18), radius: 8, y: 4)
             }
             Spacer()
         }
@@ -145,57 +163,14 @@ public struct UpdateSheetView: View {
                     Spacer()
                     
                     // Secondary Button: "Để sau"
-                    Button(action: { dismiss() }) {
-                        Text("Để sau")
-                            .font(.system(size: 12.5, weight: .regular))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.cancelAction)
+                    Button("Để sau") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
+                        .keyboardShortcut(.cancelAction)
                     
                     // Primary Button: "Cập nhật ngay"
-                    Button(action: { updateService.startDownload(update: update) }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                            Text("Cập nhật ngay")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .fixedSize()
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 14)
-                        .frame(height: 26)
-                        .background(
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color(red: 0.05, green: 0.48, blue: 0.98))
-                                
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(
-                                        LinearGradient(
-                                            colors: [Color.white.opacity(0.35), Color.clear],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        ),
-                                        lineWidth: 0.75
-                                    )
-                            }
-                        )
-                        .shadow(color: Color.black.opacity(0.15), radius: 2, y: 1)
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.defaultAction)
+                    Button("Cập nhật ngay") { updateService.startDownload(update: update) }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: true))
+                        .keyboardShortcut(.defaultAction)
                 }
                 .padding(.top, 4)
             }
@@ -228,23 +203,8 @@ public struct UpdateSheetView: View {
                 
                 HStack {
                     Spacer()
-                    Button(action: { dismiss() }) {
-                        Text("Hủy")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Hủy") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
                 }
             }
         }
@@ -258,7 +218,7 @@ public struct UpdateSheetView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(Color(red: 0.12, green: 0.65, blue: 0.25))
+                        .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                         .font(.system(size: 15))
                     Text("AuraTube đã là phiên bản mới nhất")
                         .font(.system(size: 16, weight: .bold))
@@ -278,24 +238,9 @@ public struct UpdateSheetView: View {
                     
                     Spacer()
                     
-                    Button(action: { dismiss() }) {
-                        Text("Đóng")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 16)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.16) : Color.black.opacity(0.14), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.defaultAction)
+                    Button("Đóng") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
+                        .keyboardShortcut(.defaultAction)
                 }
                 .padding(.top, 6)
             }
@@ -315,11 +260,13 @@ public struct UpdateSheetView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ProgressView(value: progress, total: 1.0)
                         .progressViewStyle(.linear)
+                        .tint(ThemeColor.textPrimary(for: colorScheme))
                     
                     HStack {
                         Text("\(Int(progress * 100))%")
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundColor(isDark ? .cyan : Color(red: 0.05, green: 0.45, blue: 0.90))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                         
                         Spacer()
                         
@@ -334,23 +281,8 @@ public struct UpdateSheetView: View {
                 
                 HStack {
                     Spacer()
-                    Button(action: { updateService.cancelDownload() }) {
-                        Text("Hủy tải")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Hủy tải") { updateService.cancelDownload() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
                 }
             }
         }
@@ -374,48 +306,12 @@ public struct UpdateSheetView: View {
                 HStack(alignment: .center) {
                     Spacer()
                     
-                    Button(action: { dismiss() }) {
-                        Text("Để sau")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Để sau") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
                     
-                    Button(action: { updateService.installAndRelaunch(zipUrl: zipUrl) }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.system(size: 11, weight: .bold))
-                            Text("Cài đặt & Khởi động lại")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .fixedSize()
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 14)
-                        .frame(height: 26)
-                        .background(
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color(red: 0.10, green: 0.65, blue: 0.30))
-                                
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.75)
-                            }
-                        )
-                        .shadow(color: Color.black.opacity(0.15), radius: 2, y: 1)
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.defaultAction)
+                    Button("Cài đặt & Khởi động lại") { updateService.installAndRelaunch(zipUrl: zipUrl) }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: true))
+                        .keyboardShortcut(.defaultAction)
                 }
                 .padding(.top, 6)
             }
@@ -457,7 +353,7 @@ public struct UpdateSheetView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(.orange)
+                        .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                         .font(.system(size: 15))
                     Text(updateService.lastInstallFailed ? "Cập nhật chưa hoàn tất" : "Không thể kiểm tra cập nhật")
                         .font(.system(size: 16, weight: .bold))
@@ -472,53 +368,16 @@ public struct UpdateSheetView: View {
                 HStack {
                     Spacer()
                     
-                    Button(action: { dismiss() }) {
-                        Text("Đóng")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.12), lineWidth: 0.75)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Đóng") { dismiss() }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: false))
                     
                     if updateService.lastInstallFailed {
-                        Button(action: { updateService.openReleasesPage() }) {
-                            Text("Tải thủ công")
-                                .font(.system(size: 12.5))
-                                .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
-                                .fixedSize()
-                                .padding(.horizontal, 14)
-                                .frame(height: 26)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
-                                )
-                        }
-                        .buttonStyle(.plain)
+                        Button("Tải thủ công") { updateService.openReleasesPage() }
+                            .buttonStyle(UpdateButtonStyle(isPrimary: false))
                     }
                     
-                    Button(action: { updateService.checkForUpdates(isUserInitiated: true) }) {
-                        Text("Thử lại")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(.white)
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color.blue)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Button("Thử lại") { updateService.checkForUpdates(isUserInitiated: true) }
+                        .buttonStyle(UpdateButtonStyle(isPrimary: true))
                 }
                 .padding(.top, 6)
             }

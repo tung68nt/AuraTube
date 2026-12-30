@@ -1155,12 +1155,11 @@ public struct ContentView: View {
                 updateService.showUpdateSheet = true
             }, cornerRadius: 8) {
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(Color.accentColor)
-                        .frame(width: 6, height: 6)
-                    Text("v\(update.version)")
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.primary)
+                    Text("Cập nhật")
                         .font(.system(size: 11.5, weight: .semibold))
-                        .monospacedDigit()
                         .foregroundColor(.primary)
                 }
                 .padding(.horizontal, 10)
@@ -2479,15 +2478,8 @@ struct UpdateNotificationBanner: View {
             Spacer()
             
             HStack(spacing: 10) {
-                LiquidGlassButton(action: {
-                    updateService.showUpdateSheet = true
-                }, cornerRadius: 8, isProminent: true) {
-                    Text("Cập nhật")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(colorScheme == .dark ? .black : .white)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 6)
-                }
+                Button("Cập nhật") { updateService.showUpdateSheet = true }
+                    .buttonStyle(UpdateButtonStyle(isPrimary: true))
                 
                 LiquidGlassCircleButton(action: {
                     withAnimation(.easeInOut(duration: 0.2)) {

@@ -586,11 +586,11 @@ public struct SettingsSheetView: View {
                             case .checking:
                                 Text("Đang kiểm tra bản cập nhật mới trên GitHub...")
                                     .font(.system(size: 11))
-                                    .foregroundColor(Color(red: 0.08, green: 0.50, blue: 0.98))
+                                    .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                             case .available(let update):
-                                Text("Có bản mới v\(update.version)! Sẵn sàng nâng cấp.")
+                                Text("Có bản mới v\(update.version).")
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.green)
+                                    .foregroundColor(ThemeColor.textPrimary(for: colorScheme))
                             case .upToDate:
                                 Text("Bạn đang sử dụng phiên bản mới nhất.")
                                     .font(.system(size: 11))
@@ -600,7 +600,7 @@ public struct SettingsSheetView: View {
                                     .font(.system(size: 11))
                                     .foregroundColor(.orange)
                             default:
-                                Text("Tự động kiểm tra bản cập nhật khi khởi chạy ứng dụng.")
+                                Text("Tự động kiểm tra bản cập nhật khi ứng dụng đang mở.")
                                     .font(.system(size: 11))
                                     .foregroundColor(ThemeColor.textSecondary(for: colorScheme))
                             }
@@ -609,20 +609,8 @@ public struct SettingsSheetView: View {
                         Spacer()
                         
                         if updateService.isUpdateAvailable {
-                            Button(action: {
-                                updateService.showUpdateSheet = true
-                            }) {
-                                Text("Cập nhật ngay")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 5)
-                                    .background(
-                                        Capsule()
-                                            .fill(Color.green)
-                                    )
-                            }
-                            .buttonStyle(.plain)
+                            Button("Cập nhật") { updateService.showUpdateSheet = true }
+                                .buttonStyle(UpdateButtonStyle(isPrimary: true))
                         } else {
                             Button(action: {
                                 updateService.scanForUpdates(isUserInitiated: true)
